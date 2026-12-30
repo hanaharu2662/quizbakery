@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuizBakery</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --header-bg: #dc6d5f;
+      --header-shadow: #c25649;
+      --app-bg: #eef1f5;
+      --card-bg: #ffffff;
+      --text-main: #333840;
+      --text-muted: #646e7c;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: "Inter", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+      background-color: var(--app-bg);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+    .app-header {
+      background-color: var(--header-bg);
+      box-shadow: 0 3px 0 var(--header-shadow);
+    }
+    .question-card {
+      background: var(--card-bg);
+      border-radius: 6px;
+      box-shadow: 0 3px 10px rgba(32, 42, 56, 0.08);
+    }
+    .choice-btn {
+      border: none;
+      border-radius: 6px;
+      color: #ffffff;
+      font-weight: 700;
+      transition: transform 0.08s ease, filter 0.15s ease, box-shadow 0.12s ease, opacity 0.15s ease;
+      cursor: pointer;
+    }
+    .choice-btn:hover:not(:disabled) {
+      filter: brightness(1.05);
+      transform: translateY(-1px);
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+    .choice-btn:disabled {
+      cursor: default;
+    }
+    .choice-c0 { background-color: #72b4f5; box-shadow: 0 4px 0 #5194d6; }
+    .choice-c1 { background-color: #66c997; box-shadow: 0 4px 0 #48ab78; }
+    .choice-c2 { background-color: #e4ab4d; box-shadow: 0 4px 0 #c68d30; }
+    .choice-c3 { background-color: #e17e7b; box-shadow: 0 4px 0 #c25f5c; }
+    .choice-c4 { background-color: #9b84e8; box-shadow: 0 4px 0 #7b64c9; }
+    .choice-c5 { background-color: #4eb9c4; box-shadow: 0 4px 0 #3597a2; }
+
+    .choice-ox-o { background-color: #66c997; box-shadow: 0 4px 0 #48ab78; }
+    .choice-ox-x { background-color: #e17e7b; box-shadow: 0 4px 0 #c25f5c; }
+
+    .choice-selected-correct {
+      outline: 4px solid #16a34a;
+      outline-offset: 2px;
+      filter: brightness(1.05);
+    }
+    .choice-selected-wrong {
+      outline: 4px solid #dc2626;
+      outline-offset: 2px;
+      opacity: 0.9;
+    }
+    .choice-dimmed {
+      opacity: 0.42;
+    }
+    .nav-pill {
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .nav-pill-active {
+      background-color: rgba(255, 255, 255, 0.25);
+    }
+    .toast-enter {
+      animation: toastSlide 0.22s ease-out forwards;
+    }
+    @keyframes toastSlide {
+      from { opacity: 0; transform: translate(-50%, 12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+  <!-- Header -->
+  <header class="app-header text-white sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+      <button id="brandBtn" type="button" class="flex items-center gap-2 text-left min-w-0 hover:opacity-90 transition cursor-pointer">
+        <span class="font-bold text-base sm:text-lg tracking-wide truncate" id="headerTitle">QuizBakery</span>
+      </button>
+
+      <nav class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        <button id="navPlay" type="button" class="nav-pill px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:bg-white/15 cursor-pointer">
+          <i data-lucide="play" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">プレイ</span>
+        </button>
+        <button id="navEdit" type="button" class="nav-pill px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:bg-white/15 cursor-pointer">
+          <i data-lucide="pencil-line" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">作成・編集</span>
+        </button>
+        <button id="navLibrary" type="button" class="nav-pill px-2.5 sm:px-3 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1.5 hover:bg-white/15 cursor-pointer">
+          <i data-lucide="folder-open" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">一覧・保存</span>
+        </button>
+        <button id="navSettings" type="button" class="nav-pill px-2.5 py-1.5 rounded-md text-xs sm:text-sm font-medium flex items-center gap-1 hover:bg-white/15 cursor-pointer" title="AI設定">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span id="apiDot" class="w-2 h-2 rounded-full bg-white/40 hidden sm:inline-block"></span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:py-10">
+
+    <!-- VIEW: PLAY -->
+    <section id="viewPlay" class="fade-in"></section>
+
+    <!-- VIEW: EDIT (Manual + AI) -->
+    <section id="viewEdit" class="hidden fade-in"></section>
+
+    <!-- VIEW: LIBRARY (Saved quizzes + File Save/Load) -->
+    <section id="viewLibrary" class="hidden fade-in"></section>
+
+  </main>
+
+  <!-- Hidden File Input for Import -->
+  <input id="fileImportInput" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5 text-[#dc6d5f]"></i>
+          <h2 class="font-bold text-base text-slate-800">AI設定（Gemini API）</h2>
+        </div>
+        <button id="closeSettingsBtn" type="button" class="p-1 rounded-md text-slate-500 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs leading-relaxed text-slate-600">
+          自分用のAPIキーを設定すると、<strong>「AIによるクイズ作成」</strong>と<strong>「記述式のAI採点」</strong>が使えるようになります。キーはお使いのブラウザ内（localStorage）にのみ保存されます。
+        </p>
+        <div>
+          <label for="apiKeyInput" class="block text-xs font-semibold text-slate-700 mb-1.5">Gemini APIキー</label>
+          <div class="flex gap-2">
+            <input id="apiKeyInput" type="password" placeholder="AIza..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#dc6d5f]/40 focus:border-[#dc6d5f]" />
+            <button id="toggleApiKeyVis" type="button" class="px-3 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 cursor-pointer" title="表示切替">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1">未設定でも、記述式は模範解答との簡易判定・自己採点で使えます。</p>
+        </div>
+        <div>
+          <label for="modelSelect" class="block text-xs font-semibold text-slate-700 mb-1.5">使用モデル</label>
+          <select id="modelSelect" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#dc6d5f]/40 focus:border-[#dc6d5f]">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（標準・高速）</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro（高精度）</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+          </select>
+        </div>
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button id="clearApiKeyBtn" type="button" class="text-xs text-rose-600 hover:underline cursor-pointer">キーを削除</button>
+          <div class="flex gap-2">
+            <button id="cancelSettingsBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer">閉じる</button>
+            <button id="saveSettingsBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-[#dc6d5f] rounded-lg hover:bg-[#c85d50] cursor-pointer">保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal (replaces window.confirm) -->
+  <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 p-4">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden fade-in">
+      <div class="p-5">
+        <h3 id="confirmTitle" class="font-bold text-base text-slate-800 mb-2">確認</h3>
+        <p id="confirmMessage" class="text-sm text-slate-600 leading-relaxed"></p>
+      </div>
+      <div class="px-5 py-3 bg-slate-50 flex justify-end gap-2">
+        <button id="confirmCancelBtn" type="button" class="px-3.5 py-1.5 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 cursor-pointer">キャンセル</button>
+        <button id="confirmOkBtn" type="button" class="px-3.5 py-1.5 text-sm font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700 cursor-pointer">実行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-lg bg-slate-800 text-white text-sm font-medium shadow-lg pointer-events-none"></div>
+
+  <script>
+    (() => {
+      // ----------------------------
+      // Constants & Storage Keys
+      // ----------------------------
+      const STORAGE_KEY_QUIZZES = "quiz_studio_quizzes_v1";
+      const STORAGE_KEY_ACTIVE = "quiz_studio_active_id_v1";
+      const STORAGE_KEY_SETTINGS = "quiz_studio_settings_v1";
+
+      const TYPE_LABELS = {
+        choice: "選択式",
+        ox: "〇✕",
+        text: "記述式"
+      };
+
+      const uid = () => "id_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+      function createSampleQuizzes() {
+        return [
+          {
+            id: "sample_kanji_mix",
+            title: "クイズ",
+            description: "選択式・〇✕・記述式を混ぜたサンプルクイズです。編集画面から自由に変更できます。",
+            updatedAt: new Date().toISOString(),
+            questions: [
+              {
+                id: "q_k1",
+                type: "choice",
+                prompt: "あした",
+                choices: ["毎日", "今日", "昨日", "明日"],
+                correctIndex: 3,
+                explanation: "「あした」の漢字表記は「明日」です。"
+              },
+              {
+                id: "q_k2",
+                type: "choice",
+                prompt: "「はし」と読むもののうち、川を渡るものはどれ？",
+                choices: ["箸", "橋", "端"],
+                correctIndex: 1,
+                explanation: "川を渡るものは「橋」、食事で使うのは「箸」、はじっこは「端」です。"
+              },
+              {
+                id: "q_k3",
+                type: "ox",
+                prompt: "「雰囲気」の正しい読み方は「ふんいき」である。",
+                correctOx: true,
+                explanation: "「ふいんき」と誤読されやすいですが、正しくは「ふんいき」です。"
+              },
+              {
+                id: "q_k4",
+                type: "text",
+                prompt: "「一石二鳥」とはどういう意味か、簡潔に説明してください。",
+                modelAnswer: "一つの行動で二つの利益を同時に得ること。",
+                keywords: ["一つ", "二つ", "利益", "同時"],
+                explanation: "1つの石を投げて2羽の鳥を獲るというたとえから来ています。"
+              }
+            ]
+          }
+        ];
+      }
+
+      // ----------------------------
+      // Safe localStorage helpers
+      // ----------------------------
+      function lsGet(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function lsSet(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // ignore storage quota / sandbox restriction
+        }
+      }
+
+      // ----------------------------
+      // App State
+      // ----------------------------
+      const state = {
+        view: "play", // 'play' | 'edit' | 'library'
+        editTab: "manual", // 'manual' | 'ai'
+        quizzes: [],
+        activeQuizId: null,
+        settings: {
+          apiKey: "",
+          model: "gemini-2.5-flash"
+        },
+        play: {
+          questions: [],
+          index: 0,
+          answers: [], // { questionId, isCorrect, userAnswer, feedback, source, explanation }
+          answered: false,
+          grading: false,
+          finished: false,
+          draftText: "",
+          wrongOnlyMode: false
+        },
+        aiGen: {
+          prompt: "",
+          count: 5,
+          mixChoice: true,
+          mixOx: true,
+          mixText: true,
+          loading: false,
+          error: "",
+          preview: null // array of normalized questions
+        },
+        editingQuestionId: null
+      };
+
+      // ----------------------------
+      // Initialization
+      // ----------------------------
+      function initState() {
+        const savedQuizzes = lsGet(STORAGE_KEY_QUIZZES, null);
+        if (Array.isArray(savedQuizzes) && savedQuizzes.length > 0) {
+          state.quizzes = savedQuizzes.map(normalizeQuiz);
+        } else {
+          state.quizzes = createSampleQuizzes();
+          saveQuizzes();
+        }
+        const savedActive = lsGet(STORAGE_KEY_ACTIVE, null);
+        if (savedActive && state.quizzes.some(q => q.id === savedActive)) {
+          state.activeQuizId = savedActive;
+        } else {
+          state.activeQuizId = state.quizzes[0].id;
+        }
+        const savedSettings = lsGet(STORAGE_KEY_SETTINGS, null);
+        if (savedSettings && typeof savedSettings === "object") {
+          state.settings.apiKey = String(savedSettings.apiKey || "");
+          state.settings.model = String(savedSettings.model || "gemini-2.5-flash");
+        }
+        startPlay(false);
+      }
+
+      function saveQuizzes() {
+        lsSet(STORAGE_KEY_QUIZZES, state.quizzes);
+        lsSet(STORAGE_KEY_ACTIVE, state.activeQuizId);
+      }
+
+      function saveSettings() {
+        lsSet(STORAGE_KEY_SETTINGS, state.settings);
+        updateApiIndicator();
+      }
+
+      function getActiveQuiz() {
+        let q = state.quizzes.find(item => item.id === state.activeQuizId);
+        if (!q) {
+          q = state.quizzes[0];
+          if (q) state.activeQuizId = q.id;
+        }
+        return q;
+      }
+
+      // ----------------------------
+      // Normalization
+      // ----------------------------
+      function normalizeQuestion(raw) {
+        const q = raw || {};
+        const type = ["choice", "ox", "text"].includes(q.type) ? q.type : "choice";
+        const base = {
+          id: q.id || uid(),
+          type,
+          prompt: String(q.prompt || "問題文を入力してください"),
+          explanation: String(q.explanation || "")
+        };
+        if (type === "choice") {
+          let choices = Array.isArray(q.choices) ? q.choices.map(c => String(c)) : ["選択肢1", "選択肢2", "選択肢3", "選択肢4"];
+          if (choices.length < 2) choices = choices.concat(["選択肢A", "選択肢B"]).slice(0, 2);
+          if (choices.length > 6) choices = choices.slice(0, 6);
+          const ci = Number.isInteger(q.correctIndex) ? q.correctIndex : 0;
+          base.choices = choices;
+          base.correctIndex = Math.max(0, Math.min(ci, choices.length - 1));
+        } else if (type === "ox") {
+          base.correctOx = typeof q.correctOx === "boolean" ? q.correctOx : true;
+        } else {
+          base.modelAnswer = String(q.modelAnswer || "");
+          base.keywords = Array.isArray(q.keywords)
+            ? q.keywords.map(k => String(k).trim()).filter(Boolean)
+            : String(q.keywords || "").split(/[、,]/).map(k => k.trim()).filter(Boolean);
+        }
+        return base;
+      }
+
+      function normalizeQuiz(raw) {
+        const q = raw || {};
+        const questions = Array.isArray(q.questions) ? q.questions.map(normalizeQuestion) : [];
+        return {
+          id: q.id || uid(),
+          title: String(q.title || "クイズ"),
+          description: String(q.description || ""),
+          updatedAt: q.updatedAt || new Date().toISOString(),
+          questions
+        };
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function sanitizeFilename(name) {
+        return (name || "quiz").replace(/[\\/:*?"<>|]+/g, "_").trim() || "quiz";
+      }
+
+      // ----------------------------
+      // UI Helpers: Toast & Confirm
+      // ----------------------------
+      let toastTimer = null;
+      function showToast(msg, isError = false) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.className = `fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-lg text-white text-sm font-medium shadow-lg pointer-events-none toast-enter ${isError ? "bg-rose-600" : "bg-slate-800"}`;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add("hidden");
+        }, 2800);
+      }
+
+      let confirmCallback = null;
+      function openConfirm(title, message, onOk) {
+        document.getElementById("confirmTitle").textContent = title;
+        document.getElementById("confirmMessage").textContent = message;
+        confirmCallback = onOk;
+        const modal = document.getElementById("confirmModal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+      }
+      function closeConfirm() {
+        const modal = document.getElementById("confirmModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        confirmCallback = null;
+      }
+
+      function updateApiIndicator() {
+        const dot = document.getElementById("apiDot");
+        if (!dot) return;
+        if (state.settings.apiKey.trim()) {
+          dot.className = "w-2 h-2 rounded-full bg-emerald-300 hidden sm:inline-block";
+          dot.title = "APIキー設定済み";
+        } else {
+          dot.className = "w-2 h-2 rounded-full bg-white/40 hidden sm:inline-block";
+          dot.title = "APIキー未設定";
+        }
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === "function") {
+          window.lucide.createIcons();
+        }
+      }
+
+      // ----------------------------
+      // Navigation & Render
+      // ----------------------------
+      function setView(view) {
+        state.view = view;
+        if (view === "play") {
+          const quiz = getActiveQuiz();
+          if (quiz && (!state.play.questions.length || state.play.finished)) {
+            startPlay(false);
+          }
+        }
+        render();
+      }
+
+      function render() {
+        const quiz = getActiveQuiz();
+        document.getElementById("headerTitle").textContent = quiz && quiz.title ? `QuizBakery | ${quiz.title}` : "QuizBakery";
+        updateApiIndicator();
+
+        ["Play", "Edit", "Library"].forEach(name => {
+          const key = name.toLowerCase();
+          const sec = document.getElementById("view" + name);
+          const btn = document.getElementById("nav" + name);
+          if (state.view === key) {
+            sec.classList.remove("hidden");
+            btn.classList.add("nav-pill-active");
+          } else {
+            sec.classList.add("hidden");
+            btn.classList.remove("nav-pill-active");
+          }
+        });
+
+        if (state.view === "play") renderPlay();
+        else if (state.view === "edit") renderEdit();
+        else if (state.view === "library") renderLibrary();
+
+        refreshIcons();
+      }
+
+      // ----------------------------
+      // PLAY LOGIC
+      // ----------------------------
+      function startPlay(wrongOnly = false) {
+        const quiz = getActiveQuiz();
+        if (!quiz) return;
+        let qs = quiz.questions;
+        if (wrongOnly) {
+          const wrongIds = new Set(state.play.answers.filter(a => !a.isCorrect).map(a => a.questionId));
+          qs = quiz.questions.filter(q => wrongIds.has(q.id));
+        }
+        state.play = {
+          questions: qs.map(q => JSON.parse(JSON.stringify(q))),
+          index: 0,
+          answers: [],
+          answered: false,
+          grading: false,
+          finished: false,
+          draftText: "",
+          wrongOnlyMode: wrongOnly
+        };
+      }
+
+      function getCurrentPlayQuestion() {
+        return state.play.questions[state.play.index] || null;
+      }
+
+      function getLatestAnswer() {
+        const q = getCurrentPlayQuestion();
+        if (!q) return null;
+        return state.play.answers.find(a => a.questionId === q.id) || null;
+      }
+
+      function answerChoice(choiceIdx) {
+        if (state.play.answered || state.play.grading) return;
+        const q = getCurrentPlayQuestion();
+        if (!q || q.type !== "choice") return;
+        const isCorrect = choiceIdx === q.correctIndex;
+        state.play.answers.push({
+          questionId: q.id,
+          type: "choice",
+          isCorrect,
+          selectedIndex: choiceIdx,
+          userAnswer: q.choices[choiceIdx],
+          correctAnswer: q.choices[q.correctIndex],
+          feedback: isCorrect ? "正解！" : `正解は「${q.choices[q.correctIndex]}」です。`,
+          source: "auto",
+          explanation: q.explanation || ""
+        });
+        state.play.answered = true;
+        renderPlay();
+        refreshIcons();
+      }
+
+      function answerOx(val) {
+        if (state.play.answered || state.play.grading) return;
+        const q = getCurrentPlayQuestion();
+        if (!q || q.type !== "ox") return;
+        const isCorrect = val === q.correctOx;
+        state.play.answers.push({
+          questionId: q.id,
+          type: "ox",
+          isCorrect,
+          selectedOx: val,
+          userAnswer: val ? "〇" : "✕",
+          correctAnswer: q.correctOx ? "〇" : "✕",
+          feedback: isCorrect ? "正解！" : `正解は「${q.correctOx ? "〇" : "✕"}」です。`,
+          source: "auto",
+          explanation: q.explanation || ""
+        });
+        state.play.answered = true;
+        renderPlay();
+        refreshIcons();
+      }
+
+      function localGradeText(userText, q) {
+        const norm = s => String(s || "").replace(/\s+/g, "").replace(/[。、.,!?！？「」『』（）()]/g, "").toLowerCase();
+        const u = norm(userText);
+        const m = norm(q.modelAnswer);
+        if (!u) return { isCorrect: false, feedback: "回答が入力されていません。" };
+        if (m && (u === m || (u.length >= 2 && m.includes(u) && u.length >= m.length * 0.6) || (m.length >= 2 && u.includes(m)))) {
+          return { isCorrect: true, feedback: "模範解答と一致しました！（簡易判定）" };
+        }
+        const kws = Array.isArray(q.keywords) ? q.keywords.filter(Boolean) : [];
+        if (kws.length > 0) {
+          const hits = kws.filter(k => u.includes(norm(k)));
+          if (hits.length >= Math.ceil(kws.length * 0.6)) {
+            return { isCorrect: true, feedback: `重要キーワード（${hits.join("、")}）を含んでいます！（簡易判定）` };
+          }
+          return {
+            isCorrect: false,
+            feedback: hits.length > 0
+              ? `一部キーワード（${hits.join("、")}）は入っていますが、不足があります。（簡易判定）`
+              : `模範解答と見比べて自己採点してください。（簡易判定）`
+          };
+        }
+        return { isCorrect: false, feedback: "模範解答と見比べて、下のボタンで自己採点できます。（簡易判定）" };
+      }
+
+      async function callGeminiJson(promptText, systemInstruction) {
+        const key = state.settings.apiKey.trim();
+        if (!key) throw new Error("NO_API_KEY");
+        const model = state.settings.model || "gemini-2.5-flash";
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const body = {
+          contents: [{ role: "user", parts: [{ text: promptText }] }],
+          generationConfig: {
+            temperature: 0.4,
+            responseMimeType: "application/json"
+          }
+        };
+        if (systemInstruction) {
+          body.systemInstruction = { parts: [{ text: systemInstruction }] };
+        }
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        if (!res.ok) {
+          let errText = `HTTP ${res.status}`;
+          try {
+            const errJson = await res.json();
+            if (errJson?.error?.message) errText = errJson.error.message;
+          } catch (_) {}
+          throw new Error(errText);
+        }
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const cleaned = text.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/i, "").trim();
+        return JSON.parse(cleaned);
+      }
+
+      async function submitTextAnswer() {
+        if (state.play.answered || state.play.grading) return;
+        const q = getCurrentPlayQuestion();
+        if (!q || q.type !== "text") return;
+        const inputEl = document.getElementById("textAnswerInput");
+        const userText = (inputEl ? inputEl.value : state.play.draftText).trim();
+        if (!userText) {
+          showToast("回答を入力してください", true);
+          return;
+        }
+        state.play.draftText = userText;
+
+        if (state.settings.apiKey.trim()) {
+          state.play.grading = true;
+          renderPlay();
+          refreshIcons();
+          try {
+            const sys = "あなたは親切で正確なクイズ採点者です。必ず指定されたJSON形式のみで返答してください。";
+            const prompt = [
+              "次の記述式クイズの回答を採点してください。",
+              `【問題】${q.prompt}`,
+              `【模範解答】${q.modelAnswer || "（指定なし）"}`,
+              q.keywords?.length ? `【重要キーワード】${q.keywords.join("、")}` : "",
+              `【ユーザーの回答】${userText}`,
+              "",
+              "JSONフォーマット:",
+              '{"isCorrect": trueまたはfalse, "score": 0から100の整数, "feedback": "1〜2文の簡潔な講評（日本語）"}'
+            ].filter(Boolean).join("\n");
+
+            const result = await callGeminiJson(prompt, sys);
+            const isCorrect = Boolean(result.isCorrect);
+            const score = typeof result.score === "number" ? Math.max(0, Math.min(100, Math.round(result.score))) : null;
+            state.play.answers.push({
+              questionId: q.id,
+              type: "text",
+              isCorrect,
+              score,
+              userAnswer: userText,
+              correctAnswer: q.modelAnswer,
+              feedback: String(result.feedback || (isCorrect ? "正解です！" : "もう少しです。")),
+              source: "ai",
+              explanation: q.explanation || ""
+            });
+          } catch (err) {
+            const fb = localGradeText(userText, q);
+            state.play.answers.push({
+              questionId: q.id,
+              type: "text",
+              isCorrect: fb.isCorrect,
+              userAnswer: userText,
+              correctAnswer: q.modelAnswer,
+              feedback: `AI採点に失敗したため簡易判定しました（${err.message}）。${fb.feedback}`,
+              source: "local",
+              explanation: q.explanation || ""
+            });
+            showToast("AI採点に接続できず簡易判定を行いました", true);
+          } finally {
+            state.play.grading = false;
+            state.play.answered = true;
+            renderPlay();
+            refreshIcons();
+          }
+        } else {
+          const fb = localGradeText(userText, q);
+          state.play.answers.push({
+            questionId: q.id,
+            type: "text",
+            isCorrect: fb.isCorrect,
+            userAnswer: userText,
+            correctAnswer: q.modelAnswer,
+            feedback: fb.feedback,
+            source: "local",
+            explanation: q.explanation || ""
+          });
+          state.play.answered = true;
+          renderPlay();
+          refreshIcons();
+        }
+      }
+
+      function overrideCurrentTextGrade(isCorrect) {
+        const ans = getLatestAnswer();
+        if (!ans) return;
+        ans.isCorrect = isCorrect;
+        ans.source = "manual";
+        ans.feedback = isCorrect ? "自己採点で「正解」にしました。" : "自己採点で「不正解」にしました。";
+        renderPlay();
+        refreshIcons();
+      }
+
+      function nextQuestion() {
+        if (state.play.index + 1 >= state.play.questions.length) {
+          state.play.finished = true;
+        } else {
+          state.play.index += 1;
+          state.play.answered = false;
+          state.play.grading = false;
+          state.play.draftText = "";
+        }
+        renderPlay();
+        refreshIcons();
+      }
+
+      // ----------------------------
+      // RENDER: PLAY
+      // ----------------------------
+      function renderPlay() {
+        const root = document.getElementById("viewPlay");
+        const quiz = getActiveQuiz();
+        if (!quiz || quiz.questions.length === 0) {
+          root.innerHTML = `
+            <div class="question-card max-w-2xl mx-auto p-10 text-center">
+              <i data-lucide="file-question" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
+              <h2 class="text-lg font-bold text-slate-700 mb-2">問題がまだありません</h2>
+              <p class="text-sm text-slate-500 mb-6">手動で問題を追加するか、AIに指示してクイズを作成しましょう。</p>
+              <button id="emptyGoEditBtn" type="button" class="px-5 py-2.5 bg-[#dc6d5f] text-white font-semibold rounded-lg hover:bg-[#c85d50] transition cursor-pointer">
+                問題を作成する
+              </button>
+            </div>
+          `;
+          document.getElementById("emptyGoEditBtn")?.addEventListener("click", () => setView("edit"));
+          return;
+        }
+
+        if (state.play.finished) {
+          renderResults(root, quiz);
+          return;
+        }
+
+        const q = getCurrentPlayQuestion();
+        const total = state.play.questions.length;
+        const curr = state.play.index + 1;
+        const pct = Math.round(((state.play.index + (state.play.answered ? 1 : 0)) / total) * 100);
+        const ans = getLatestAnswer();
+        const correctCount = state.play.answers.filter(a => a.isCorrect).length;
+
+        const badgeLabel = q.type === "choice" ? `${q.choices.length}択` : TYPE_LABELS[q.type];
+        const badgeColor = q.type === "choice"
+          ? "bg-sky-100 text-sky-700"
+          : q.type === "ox"
+          ? "bg-emerald-100 text-emerald-700"
+          : "bg-amber-100 text-amber-800";
+
+        let answerAreaHtml = "";
+        if (q.type === "choice") {
+          const gridCols = q.choices.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2";
+          answerAreaHtml = `
+            <div class="grid grid-cols-1 ${gridCols} gap-4 sm:gap-5 max-w-3xl mx-auto">
+              ${q.choices.map((choice, idx) => {
+                let extra = "";
+                if (state.play.answered && ans) {
+                  if (idx === q.correctIndex) extra = "choice-selected-correct";
+                  else if (idx === ans.selectedIndex && !ans.isCorrect) extra = "choice-selected-wrong";
+                  else extra = "choice-dimmed";
+                }
+                return `
+                  <button type="button" data-choice-idx="${idx}" ${state.play.answered ? "disabled" : ""}
+                    class="choice-btn choice-c${idx % 6} ${extra} min-h-[68px] sm:min-h-[76px] px-5 py-4 text-lg sm:text-xl flex items-center justify-center text-center leading-snug">
+                    <span>${escapeHtml(choice)}</span>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          `;
+        } else if (q.type === "ox") {
+          let oExtra = "";
+          let xExtra = "";
+          if (state.play.answered && ans) {
+            if (q.correctOx === true) {
+              oExtra = "choice-selected-correct";
+              xExtra = ans.selectedOx === false ? "choice-selected-wrong" : "choice-dimmed";
+            } else {
+              xExtra = "choice-selected-correct";
+              oExtra = ans.selectedOx === true ? "choice-selected-wrong" : "choice-dimmed";
+            }
+          }
+          answerAreaHtml = `
+            <div class="grid grid-cols-2 gap-4 sm:gap-6 max-w-xl mx-auto">
+              <button type="button" data-ox="true" ${state.play.answered ? "disabled" : ""}
+                class="choice-btn choice-ox-o ${oExtra} min-h-[96px] sm:min-h-[110px] text-5xl sm:text-6xl flex items-center justify-center">
+                〇
+              </button>
+              <button type="button" data-ox="false" ${state.play.answered ? "disabled" : ""}
+                class="choice-btn choice-ox-x ${xExtra} min-h-[96px] sm:min-h-[110px] text-5xl sm:text-6xl flex items-center justify-center">
+                ✕
+              </button>
+            </div>
+          `;
+        } else {
+          // Text question
+          const hasKey = Boolean(state.settings.apiKey.trim());
+          answerAreaHtml = `
+            <div class="max-w-2xl mx-auto space-y-3">
+              <textarea id="textAnswerInput" rows="3" placeholder="ここに回答を入力..." ${state.play.answered || state.play.grading ? "disabled" : ""}
+                class="w-full p-4 text-base border-2 border-slate-200 rounded-lg bg-white focus:outline-none focus:border-[#dc6d5f] resize-y">${escapeHtml(ans ? ans.userAnswer : state.play.draftText)}</textarea>
+              ${!state.play.answered ? `
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <button id="openSettingsHintBtn" type="button" class="text-xs text-slate-500 hover:text-[#dc6d5f] flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span>${hasKey ? "Gemini AIが採点します" : "APIキー未設定（簡易判定＋自己採点）"}</span>
+                  </button>
+                  <button id="submitTextBtn" type="button" ${state.play.grading ? "disabled" : ""}
+                    class="px-6 py-2.5 bg-[#dc6d5f] text-white font-bold rounded-lg shadow hover:bg-[#c85d50] disabled:opacity-60 transition flex items-center gap-2 cursor-pointer">
+                    ${state.play.grading
+                      ? `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>AI採点中...</span>`
+                      : `<span>回答する</span>`
+                    }
+                  </button>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
+
+        let feedbackHtml = "";
+        if (state.play.answered && ans) {
+          const isOk = ans.isCorrect;
+          feedbackHtml = `
+            <div class="max-w-2xl mx-auto mt-6 rounded-lg border p-4 sm:p-5 fade-in ${isOk ? "bg-emerald-50 border-emerald-200" : "bg-rose-50 border-rose-200"}">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="inline-flex items-center justify-center w-7 h-7 rounded-full text-white font-bold ${isOk ? "bg-emerald-500" : "bg-rose-500"}">
+                    ${isOk ? "〇" : "✕"}
+                  </span>
+                  <span class="font-bold text-base ${isOk ? "text-emerald-800" : "text-rose-800"}">
+                    ${isOk ? "正解！" : "不正解"}
+                  </span>
+                  ${ans.source === "ai" ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">AI採点${ans.score !== null && ans.score !== undefined ? ` ${ans.score}点` : ""}</span>` : ""}
+                </div>
+                <button id="nextQuestionBtn" type="button" class="px-5 py-2 rounded-lg font-bold text-sm text-white bg-slate-800 hover:bg-slate-700 transition flex items-center gap-1.5 shrink-0 cursor-pointer">
+                  <span>${curr >= total ? "結果を見る" : "次の問題"}</span>
+                  <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <p class="mt-2.5 text-sm text-slate-700 leading-relaxed">${escapeHtml(ans.feedback)}</p>
+              ${q.type === "text" && q.modelAnswer ? `
+                <div class="mt-2.5 pt-2.5 border-t ${isOk ? "border-emerald-200/70" : "border-rose-200/70"} text-sm">
+                  <span class="font-semibold text-slate-600">模範解答：</span>
+                  <span class="text-slate-800">${escapeHtml(q.modelAnswer)}</span>
+                </div>
+              ` : ""}
+              ${ans.explanation ? `
+                <div class="mt-2 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  <span class="font-semibold text-slate-700">解説：</span>${escapeHtml(ans.explanation)}
+                </div>
+              ` : ""}
+              ${q.type === "text" ? `
+                <div class="mt-3 pt-2.5 border-t ${isOk ? "border-emerald-200/70" : "border-rose-200/70"} flex items-center gap-2 text-xs">
+                  <span class="text-slate-500">判定を変更：</span>
+                  <button id="overrideCorrectBtn" type="button" class="px-2.5 py-1 rounded border ${isOk ? "bg-emerald-600 text-white border-emerald-600" : "bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50"} cursor-pointer">正解にする</button>
+                  <button id="overrideWrongBtn" type="button" class="px-2.5 py-1 rounded border ${!isOk ? "bg-rose-600 text-white border-rose-600" : "bg-white text-rose-700 border-rose-300 hover:bg-rose-50"} cursor-pointer">不正解にする</button>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }
+
+        const isShortPrompt = q.prompt.length <= 16 && !q.prompt.includes("\n");
+        root.innerHTML = `
+          <!-- Progress Bar -->
+          <div class="max-w-3xl mx-auto mb-5">
+            <div class="flex items-center justify-between text-xs text-slate-500 mb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="font-semibold text-slate-700">第 ${curr} 問 / ${total}</span>
+                <span class="px-2 py-0.5 rounded-full font-semibold ${badgeColor}">${badgeLabel}</span>
+                ${state.play.wrongOnlyMode ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-semibold">復習モード</span>` : ""}
+              </div>
+              <div class="flex items-center gap-3">
+                <span>正解 ${correctCount}</span>
+                <button id="restartQuizBtn" type="button" class="hover:text-slate-800 flex items-center gap-1 cursor-pointer" title="最初からやり直す">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+              <div class="h-full bg-[#dc6d5f] transition-all duration-300" style="width:${pct}%"></div>
+            </div>
+          </div>
+
+          <!-- Big White Question Card -->
+          <div class="question-card max-w-3xl mx-auto px-6 sm:px-10 py-12 sm:py-16 mb-8 sm:mb-10 flex items-center justify-center min-h-[156px] sm:min-h-[190px]">
+            <p class="${isShortPrompt ? "text-4xl sm:text-5xl font-bold tracking-wide" : "text-xl sm:text-2xl font-bold leading-relaxed"} text-center text-[#333840] whitespace-pre-wrap">${escapeHtml(q.prompt)}</p>
+          </div>
+
+          <!-- Answer Area -->
+          ${answerAreaHtml}
+
+          <!-- Feedback & Next -->
+          ${feedbackHtml}
+        `;
+
+        // Bind play events
+        root.querySelectorAll("[data-choice-idx]").forEach(btn => {
+          btn.addEventListener("click", () => answerChoice(Number(btn.dataset.choiceIdx)));
+        });
+        root.querySelectorAll("[data-ox]").forEach(btn => {
+          btn.addEventListener("click", () => answerOx(btn.dataset.ox === "true"));
+        });
+        const textInput = document.getElementById("textAnswerInput");
+        if (textInput) {
+          textInput.addEventListener("input", e => {
+            state.play.draftText = e.target.value;
+          });
+        }
+        document.getElementById("submitTextBtn")?.addEventListener("click", submitTextAnswer);
+        document.getElementById("openSettingsHintBtn")?.addEventListener("click", openSettingsModal);
+        document.getElementById("nextQuestionBtn")?.addEventListener("click", nextQuestion);
+        document.getElementById("overrideCorrectBtn")?.addEventListener("click", () => overrideCurrentTextGrade(true));
+        document.getElementById("overrideWrongBtn")?.addEventListener("click", () => overrideCurrentTextGrade(false));
+        document.getElementById("restartQuizBtn")?.addEventListener("click", () => {
+          startPlay(false);
+          renderPlay();
+          refreshIcons();
+        });
+      }
+
+      function renderResults(root, quiz) {
+        const total = state.play.questions.length;
+        const correct = state.play.answers.filter(a => a.isCorrect).length;
+        const wrongCount = total - correct;
+        const pct = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+        root.innerHTML = `
+          <div class="max-w-3xl mx-auto space-y-6">
+            <div class="question-card p-8 sm:p-10 text-center">
+              <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-100 text-amber-600 mb-3">
+                <i data-lucide="trophy" class="w-8 h-8"></i>
+              </div>
+              <h2 class="text-2xl font-bold text-slate-800 mb-1">結果発表</h2>
+              <p class="text-sm text-slate-500 mb-5">${escapeHtml(quiz.title)}</p>
+              <div class="flex items-baseline justify-center gap-2 mb-2">
+                <span class="text-5xl font-bold text-[#dc6d5f]">${correct}</span>
+                <span class="text-2xl font-semibold text-slate-400">/ ${total}</span>
+              </div>
+              <p class="text-sm font-semibold text-slate-600 mb-6">正答率 ${pct}%</p>
+              <div class="flex flex-wrap items-center justify-center gap-3">
+                <button id="resRetryAll" type="button" class="px-5 py-2.5 bg-[#dc6d5f] text-white font-bold rounded-lg hover:bg-[#c85d50] transition flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                  <span>もう一度解く</span>
+                </button>
+                ${wrongCount > 0 ? `
+                  <button id="resRetryWrong" type="button" class="px-5 py-2.5 bg-amber-500 text-white font-bold rounded-lg hover:bg-amber-600 transition flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="target" class="w-4 h-4"></i>
+                    <span>間違えた${wrongCount}問だけ</span>
+                  </button>
+                ` : ""}
+                <button id="resGoEdit" type="button" class="px-5 py-2.5 bg-white text-slate-700 border border-slate-300 font-semibold rounded-lg hover:bg-slate-50 transition cursor-pointer">
+                  問題を編集する
+                </button>
+              </div>
+            </div>
+
+            <div class="question-card p-5 sm:p-6">
+              <h3 class="font-bold text-sm text-slate-700 mb-4">解答のふりかえり</h3>
+              <div class="space-y-3">
+                ${state.play.questions.map((q, i) => {
+                  const a = state.play.answers.find(item => item.questionId === q.id);
+                  const ok = a?.isCorrect;
+                  return `
+                    <div class="p-3.5 rounded-lg border ${ok ? "border-emerald-200 bg-emerald-50/50" : "border-rose-200 bg-rose-50/50"}">
+                      <div class="flex items-start gap-2.5">
+                        <span class="shrink-0 w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center text-white ${ok ? "bg-emerald-500" : "bg-rose-500"}">
+                          ${ok ? "〇" : "✕"}
+                        </span>
+                        <div class="min-w-0 flex-1">
+                          <div class="flex items-center gap-2 mb-0.5">
+                            <span class="text-xs font-semibold text-slate-500">Q${i + 1}（${TYPE_LABELS[q.type]}）</span>
+                          </div>
+                          <p class="text-sm font-bold text-slate-800 mb-1">${escapeHtml(q.prompt)}</p>
+                          <p class="text-xs text-slate-600">
+                            あなたの回答：<span class="font-semibold text-slate-800">${escapeHtml(a?.userAnswer ?? "-")}</span>
+                            ${!ok ? ` ／ 正解：<span class="font-semibold text-emerald-700">${escapeHtml(a?.correctAnswer ?? "-")}</span>` : ""}
+                          </p>
+                          ${a?.feedback ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(a.feedback)}</p>` : ""}
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("resRetryAll")?.addEventListener("click", () => {
+          startPlay(false);
+          renderPlay();
+          refreshIcons();
+        });
+        document.getElementById("resRetryWrong")?.addEventListener("click", () => {
+          startPlay(true);
+          renderPlay();
+          refreshIcons();
+        });
+        document.getElementById("resGoEdit")?.addEventListener("click", () => setView("edit"));
+      }
+
+      // ----------------------------
+      // RENDER: EDIT (Manual & AI)
+      // ----------------------------
+      function renderEdit() {
+        const root = document.getElementById("viewEdit");
+        const quiz = getActiveQuiz();
+        if (!quiz) return;
+
+        const tabBtn = (id, label, icon) => {
+          const active = state.editTab === id;
+          return `
+            <button type="button" data-edit-tab="${id}" class="flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${active ? "bg-[#dc6d5f] text-white shadow-sm" : "text-slate-600 hover:bg-slate-100"}">
+              <i data-lucide="${icon}" class="w-4 h-4"></i>
+              <span>${label}</span>
+            </button>
+          `;
+        };
+
+        root.innerHTML = `
+          <div class="space-y-5">
+            <!-- Quiz Meta + Action Bar -->
+            <div class="question-card p-5 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex gap-2 bg-slate-100 p-1 rounded-xl w-full sm:w-auto">
+                  ${tabBtn("manual", "手動作成・編集", "pencil-line")}
+                  ${tabBtn("ai", "AIに指示して作成", "sparkles")}
+                </div>
+                <div class="flex items-center gap-2 ml-auto">
+                  <button id="editExportBtn" type="button" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>ファイル保存</span>
+                  </button>
+                  <button id="editPlayNowBtn" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="play" class="w-4 h-4"></i>
+                    <span>プレイする</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">クイズタイトル</label>
+                  <input id="editQuizTitle" type="text" value="${escapeHtml(quiz.title)}" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">メモ・説明（任意）</label>
+                  <input id="editQuizDesc" type="text" value="${escapeHtml(quiz.description)}" placeholder="対象範囲やメモなど" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]" />
+                </div>
+              </div>
+            </div>
+
+            <div id="editTabContent"></div>
+          </div>
+        `;
+
+        root.querySelectorAll("[data-edit-tab]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.editTab = btn.dataset.editTab;
+            renderEdit();
+            refreshIcons();
+          });
+        });
+
+        document.getElementById("editQuizTitle").addEventListener("input", e => {
+          quiz.title = e.target.value;
+          quiz.updatedAt = new Date().toISOString();
+          document.getElementById("headerTitle").textContent = quiz.title ? `QuizBakery | ${quiz.title}` : "QuizBakery";
+          saveQuizzes();
+        });
+        document.getElementById("editQuizDesc").addEventListener("input", e => {
+          quiz.description = e.target.value;
+          quiz.updatedAt = new Date().toISOString();
+          saveQuizzes();
+        });
+        document.getElementById("editExportBtn").addEventListener("click", () => exportQuizToFile(quiz));
+        document.getElementById("editPlayNowBtn").addEventListener("click", () => {
+          startPlay(false);
+          setView("play");
+        });
+
+        const tabContent = document.getElementById("editTabContent");
+        if (state.editTab === "manual") renderEditManual(tabContent, quiz);
+        else renderEditAi(tabContent, quiz);
+      }
+
+      function renderEditManual(container, quiz) {
+        const cardsHtml = quiz.questions.map((q, idx) => {
+          let detailsHtml = "";
+          if (q.type === "choice") {
+            detailsHtml = `
+              <div class="space-y-2 mt-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-semibold text-slate-600">選択肢（2〜6個）※丸ボタンで正解を選択</span>
+                  ${q.choices.length < 6 ? `
+                    <button type="button" data-add-choice="${q.id}" class="text-xs font-semibold text-sky-600 hover:underline flex items-center gap-0.5 cursor-pointer">
+                      <i data-lucide="plus" class="w-3.5 h-3.5"></i>選択肢を追加
+                    </button>
+                  ` : ""}
+                </div>
+                ${q.choices.map((c, ci) => `
+                  <div class="flex items-center gap-2">
+                    <input type="radio" name="correct_${q.id}" data-correct-choice="${q.id}" data-ci="${ci}" ${q.correctIndex === ci ? "checked" : ""} class="w-4 h-4 accent-emerald-600 shrink-0 cursor-pointer" title="正解にする" />
+                    <span class="w-3 h-3 rounded-full shrink-0 choice-c${ci % 6}"></span>
+                    <input type="text" data-choice-input="${q.id}" data-ci="${ci}" value="${escapeHtml(c)}" placeholder="選択肢 ${ci + 1}" class="flex-1 px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]" />
+                    <button type="button" data-del-choice="${q.id}" data-ci="${ci}" ${q.choices.length <= 2 ? "disabled" : ""} class="p-1.5 text-slate-400 hover:text-rose-600 disabled:opacity-30 cursor-pointer" title="選択肢を削除">
+                      <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                `).join("")}
+              </div>
+            `;
+          } else if (q.type === "ox") {
+            detailsHtml = `
+              <div class="mt-3 flex items-center gap-3">
+                <span class="text-xs font-semibold text-slate-600">正解：</span>
+                <button type="button" data-set-ox="${q.id}" data-val="true" class="px-5 py-1.5 rounded-lg text-sm font-bold border transition cursor-pointer ${q.correctOx ? "bg-emerald-500 text-white border-emerald-500" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"}">〇</button>
+                <button type="button" data-set-ox="${q.id}" data-val="false" class="px-5 py-1.5 rounded-lg text-sm font-bold border transition cursor-pointer ${!q.correctOx ? "bg-rose-500 text-white border-rose-500" : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50"}">✕</button>
+              </div>
+            `;
+          } else {
+            detailsHtml = `
+              <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">模範解答（AI採点・簡易判定の基準）</label>
+                  <textarea rows="2" data-model-answer="${q.id}" placeholder="例：一つの行動で二つの利益を得ること。" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]">${escapeHtml(q.modelAnswer || "")}</textarea>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">必須キーワード（カンマ区切り・任意）</label>
+                  <input type="text" data-keywords="${q.id}" value="${escapeHtml((q.keywords || []).join("、"))}" placeholder="例：一つ、二つ、利益" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]" />
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="question-card p-5 space-y-3" data-qcard="${q.id}">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-sm text-slate-700">Q${idx + 1}</span>
+                  <select data-qtype="${q.id}" class="px-2.5 py-1 text-xs font-semibold border border-slate-300 rounded-md bg-white focus:outline-none focus:border-[#dc6d5f] cursor-pointer">
+                    <option value="choice" ${q.type === "choice" ? "selected" : ""}>選択式（2〜6択）</option>
+                    <option value="ox" ${q.type === "ox" ? "selected" : ""}>〇✕クイズ</option>
+                    <option value="text" ${q.type === "text" ? "selected" : ""}>記述式（AI採点）</option>
+                  </select>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" data-move-q="${q.id}" data-dir="-1" ${idx === 0 ? "disabled" : ""} class="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer" title="上へ">
+                    <i data-lucide="arrow-up" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" data-move-q="${q.id}" data-dir="1" ${idx === quiz.questions.length - 1 ? "disabled" : ""} class="p-1.5 text-slate-400 hover:text-slate-700 disabled:opacity-30 cursor-pointer" title="下へ">
+                    <i data-lucide="arrow-down" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" data-dup-q="${q.id}" class="p-1.5 text-slate-400 hover:text-sky-600 cursor-pointer" title="複製">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                  </button>
+                  <button type="button" data-del-q="${q.id}" class="p-1.5 text-slate-400 hover:text-rose-600 cursor-pointer" title="削除">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">問題文</label>
+                <textarea rows="2" data-qprompt="${q.id}" placeholder="問題文を入力..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]">${escapeHtml(q.prompt)}</textarea>
+              </div>
+
+              ${detailsHtml}
+
+              <div class="pt-1">
+                <label class="block text-xs font-semibold text-slate-600 mb-1">解説（任意）</label>
+                <input type="text" data-qexp="${q.id}" value="${escapeHtml(q.explanation || "")}" placeholder="回答後に表示される解説" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]" />
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        container.innerHTML = `
+          <div class="space-y-4">
+            ${cardsHtml || `<div class="question-card p-8 text-center text-sm text-slate-500">問題がまだありません。下のボタンから追加してください。</div>`}
+            <div class="flex flex-wrap gap-2 justify-center pt-1">
+              <button type="button" data-add-q="choice" class="px-4 py-2.5 bg-sky-500 text-white font-semibold text-sm rounded-lg shadow-sm hover:bg-sky-600 flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="plus" class="w-4 h-4"></i>選択式を追加
+              </button>
+              <button type="button" data-add-q="ox" class="px-4 py-2.5 bg-emerald-500 text-white font-semibold text-sm rounded-lg shadow-sm hover:bg-emerald-600 flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="plus" class="w-4 h-4"></i>〇✕を追加
+              </button>
+              <button type="button" data-add-q="text" class="px-4 py-2.5 bg-amber-500 text-white font-semibold text-sm rounded-lg shadow-sm hover:bg-amber-600 flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="plus" class="w-4 h-4"></i>記述式を追加
+              </button>
+            </div>
+          </div>
+        `;
+
+        // Helper
+        const findQ = id => quiz.questions.find(x => x.id === id);
+
+        container.querySelectorAll("[data-qtype]").forEach(sel => {
+          sel.addEventListener("change", () => {
+            const idx = quiz.questions.findIndex(x => x.id === sel.dataset.qtype);
+            if (idx < 0) return;
+            const prev = quiz.questions[idx];
+            quiz.questions[idx] = normalizeQuestion({
+              id: prev.id,
+              type: sel.value,
+              prompt: prev.prompt,
+              explanation: prev.explanation
+            });
+            quiz.updatedAt = new Date().toISOString();
+            saveQuizzes();
+            renderEditManual(container, quiz);
+            refreshIcons();
+          });
+        });
+
+        container.querySelectorAll("[data-qprompt]").forEach(el => {
+          el.addEventListener("input", () => {
+            const q = findQ(el.dataset.qprompt);
+            if (q) { q.prompt = el.value; quiz.updatedAt = new Date().toISOString(); saveQuizzes(); }
+          });
+        });
+        container.querySelectorAll("[data-qexp]").forEach(el => {
+          el.addEventListener("input", () => {
+            const q = findQ(el.dataset.qexp);
+            if (q) { q.explanation = el.value; quiz.updatedAt = new Date().toISOString(); saveQuizzes(); }
+          });
+        });
+        container.querySelectorAll("[data-choice-input]").forEach(el => {
+          el.addEventListener("input", () => {
+            const q = findQ(el.dataset.choiceInput);
+            if (q && q.choices) { q.choices[Number(el.dataset.ci)] = el.value; saveQuizzes(); }
+          });
+        });
+        container.querySelectorAll("[data-correct-choice]").forEach(el => {
+          el.addEventListener("change", () => {
+            const q = findQ(el.dataset.correctChoice);
+            if (q) { q.correctIndex = Number(el.dataset.ci); saveQuizzes(); }
+          });
+        });
+        container.querySelectorAll("[data-add-choice]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const q = findQ(btn.dataset.addChoice);
+            if (q && q.choices.length < 6) {
+              q.choices.push("");
+              saveQuizzes();
+              renderEditManual(container, quiz);
+              refreshIcons();
+            }
+          });
+        });
+        container.querySelectorAll("[data-del-choice]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const q = findQ(btn.dataset.delChoice);
+            const ci = Number(btn.dataset.ci);
+            if (q && q.choices.length > 2) {
+              q.choices.splice(ci, 1);
+              if (q.correctIndex >= q.choices.length) q.correctIndex = q.choices.length - 1;
+              else if (q.correctIndex > ci) q.correctIndex -= 1;
+              saveQuizzes();
+              renderEditManual(container, quiz);
+              refreshIcons();
+            }
+          });
+        });
+        container.querySelectorAll("[data-set-ox]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const q = findQ(btn.dataset.setOx);
+            if (q) {
+              q.correctOx = btn.dataset.val === "true";
+              saveQuizzes();
+              renderEditManual(container, quiz);
+              refreshIcons();
+            }
+          });
+        });
+        container.querySelectorAll("[data-model-answer]").forEach(el => {
+          el.addEventListener("input", () => {
+            const q = findQ(el.dataset.modelAnswer);
+            if (q) { q.modelAnswer = el.value; saveQuizzes(); }
+          });
+        });
+        container.querySelectorAll("[data-keywords]").forEach(el => {
+          el.addEventListener("input", () => {
+            const q = findQ(el.dataset.keywords);
+            if (q) {
+              q.keywords = el.value.split(/[、,]/).map(k => k.trim()).filter(Boolean);
+              saveQuizzes();
+            }
+          });
+        });
+        container.querySelectorAll("[data-move-q]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = quiz.questions.findIndex(x => x.id === btn.dataset.moveQ);
+            const dir = Number(btn.dataset.dir);
+            const target = idx + dir;
+            if (idx >= 0 && target >= 0 && target < quiz.questions.length) {
+              const tmp = quiz.questions[idx];
+              quiz.questions[idx] = quiz.questions[target];
+              quiz.questions[target] = tmp;
+              saveQuizzes();
+              renderEditManual(container, quiz);
+              refreshIcons();
+            }
+          });
+        });
+        container.querySelectorAll("[data-dup-q]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = quiz.questions.findIndex(x => x.id === btn.dataset.dupQ);
+            if (idx >= 0) {
+              const copy = JSON.parse(JSON.stringify(quiz.questions[idx]));
+              copy.id = uid();
+              quiz.questions.splice(idx + 1, 0, copy);
+              saveQuizzes();
+              renderEditManual(container, quiz);
+              refreshIcons();
+              showToast("問題を複製しました");
+            }
+          });
+        });
+        container.querySelectorAll("[data-del-q]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const idx = quiz.questions.findIndex(x => x.id === btn.dataset.delQ);
+            if (idx >= 0) {
+              quiz.questions.splice(idx, 1);
+              saveQuizzes();
+              renderEditManual(container, quiz);
+              refreshIcons();
+              showToast("問題を削除しました");
+            }
+          });
+        });
+        container.querySelectorAll("[data-add-q]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const newQ = normalizeQuestion({
+              type: btn.dataset.addQ,
+              prompt: "",
+              choices: ["", "", "", ""],
+              correctIndex: 0,
+              correctOx: true,
+              modelAnswer: "",
+              keywords: [],
+              explanation: ""
+            });
+            quiz.questions.push(newQ);
+            quiz.updatedAt = new Date().toISOString();
+            saveQuizzes();
+            renderEditManual(container, quiz);
+            refreshIcons();
+          });
+        });
+      }
+
+      function renderEditAi(container, quiz) {
+        const hasKey = Boolean(state.settings.apiKey.trim());
+        const g = state.aiGen;
+
+        container.innerHTML = `
+          <div class="question-card p-5 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="sparkles" class="w-5 h-5 text-[#dc6d5f]"></i>
+                <h3 class="font-bold text-base text-slate-800">AIへの指示でクイズを自動作成</h3>
+              </div>
+              <button id="aiOpenSettingsBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-full border cursor-pointer ${hasKey ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"}">
+                ${hasKey ? "APIキー設定済み" : "⚠ APIキーを設定する"}
+              </button>
+            </div>
+
+            <div>
+              <label for="aiPromptInput" class="block text-xs font-semibold text-slate-600 mb-1.5">作りたいクイズの指示</label>
+              <textarea id="aiPromptInput" rows="3" placeholder="例：古文単語の重要語から問題を作って。選択式は4択、最後に記述式を1問入れてほしい。" class="w-full p-3 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#dc6d5f]">${escapeHtml(g.prompt)}</textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-4 text-sm">
+              <div class="flex items-center gap-2">
+                <label for="aiCountInput" class="text-xs font-semibold text-slate-600">問題数：</label>
+                <input id="aiCountInput" type="number" min="1" max="20" value="${g.count}" class="w-16 px-2 py-1 text-sm border border-slate-300 rounded-md text-center" />
+              </div>
+              <div class="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-700">
+                <span>含める形式：</span>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="aiMixChoice" type="checkbox" ${g.mixChoice ? "checked" : ""} class="accent-[#dc6d5f]" />選択式</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="aiMixOx" type="checkbox" ${g.mixOx ? "checked" : ""} class="accent-[#dc6d5f]" />〇✕</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input id="aiMixText" type="checkbox" ${g.mixText ? "checked" : ""} class="accent-[#dc6d5f]" />記述式</label>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button id="aiGenerateBtn" type="button" ${g.loading ? "disabled" : ""} class="px-5 py-2.5 bg-[#dc6d5f] text-white font-bold text-sm rounded-lg hover:bg-[#c85d50] disabled:opacity-60 flex items-center gap-2 cursor-pointer">
+                ${g.loading
+                  ? `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>生成中...</span>`
+                  : `<i data-lucide="wand-2" class="w-4 h-4"></i><span>クイズを生成する</span>`
+                }
+              </button>
+            </div>
+
+            ${g.error ? `<div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">${escapeHtml(g.error)}</div>` : ""}
+
+            ${g.preview && g.preview.length > 0 ? `
+              <div class="pt-4 border-t border-slate-200 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="font-bold text-sm text-slate-800">生成された問題（${g.preview.length}問）</span>
+                  <div class="flex gap-2">
+                    <button id="aiAppendBtn" type="button" class="px-3.5 py-1.5 text-xs font-bold bg-sky-600 text-white rounded-lg hover:bg-sky-700 cursor-pointer">今のクイズに追加</button>
+                    <button id="aiReplaceBtn" type="button" class="px-3.5 py-1.5 text-xs font-bold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 cursor-pointer">新しく置き換える</button>
+                  </div>
+                </div>
+                <div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                  ${g.preview.map((pq, i) => `
+                    <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs space-y-1">
+                      <div class="font-bold text-slate-800">Q${i + 1} [${TYPE_LABELS[pq.type]}] ${escapeHtml(pq.prompt)}</div>
+                      ${pq.type === "choice" ? `<div class="text-slate-600">選択肢：${pq.choices.map((c, ci) => ci === pq.correctIndex ? `<strong class="text-emerald-700">${escapeHtml(c)}</strong>` : escapeHtml(c)).join(" / ")}</div>` : ""}
+                      ${pq.type === "ox" ? `<div class="text-emerald-700 font-semibold">正解：${pq.correctOx ? "〇" : "✕"}</div>` : ""}
+                      ${pq.type === "text" ? `<div class="text-slate-600">模範解答：${escapeHtml(pq.modelAnswer)}</div>` : ""}
+                      ${pq.explanation ? `<div class="text-slate-500">解説：${escapeHtml(pq.explanation)}</div>` : ""}
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
+          </div>
+        `;
+
+        document.getElementById("aiOpenSettingsBtn")?.addEventListener("click", openSettingsModal);
+        document.getElementById("aiPromptInput")?.addEventListener("input", e => { g.prompt = e.target.value; });
+        document.getElementById("aiCountInput")?.addEventListener("change", e => {
+          g.count = Math.max(1, Math.min(20, Number(e.target.value) || 5));
+        });
+        document.getElementById("aiMixChoice")?.addEventListener("change", e => { g.mixChoice = e.target.checked; });
+        document.getElementById("aiMixOx")?.addEventListener("change", e => { g.mixOx = e.target.checked; });
+        document.getElementById("aiMixText")?.addEventListener("change", e => { g.mixText = e.target.checked; });
+
+        document.getElementById("aiGenerateBtn")?.addEventListener("click", async () => {
+          if (!state.settings.apiKey.trim()) {
+            openSettingsModal();
+            showToast("先にGemini APIキーを設定してください", true);
+            return;
+          }
+          if (!g.prompt.trim()) {
+            showToast("作りたいクイズの指示を入力してください", true);
+            return;
+          }
+          const types = [];
+          if (g.mixChoice) types.push("choice（選択式、choices配列は2〜6個、correctIndexは0始まり）");
+          if (g.mixOx) types.push("ox（〇✕、correctOxはtrueまたはfalse）");
+          if (g.mixText) types.push("text（記述式、modelAnswerとkeywords配列を含める）");
+          if (types.length === 0) {
+            showToast("含める形式を1つ以上選んでください", true);
+            return;
+          }
+
+          g.loading = true;
+          g.error = "";
+          renderEditAi(container, quiz);
+          refreshIcons();
+
+          try {
+            const sys = "あなたは優秀なクイズ作成者です。指定されたJSON形式のみを出力してください。余計な説明文は不要です。";
+            const prompt = [
+              `次の指示に従って、合計${g.count}問のクイズを作成してください。`,
+              `【ユーザーの指示】${g.prompt}`,
+              `【使用する問題形式】${types.join("、")}`,
+              "",
+              "JSONフォーマット:",
+              '{',
+              '  "questions": [',
+              '    {"type": "choice", "prompt": "問題文", "choices": ["A","B","C","D"], "correctIndex": 0, "explanation": "解説"},',
+              '    {"type": "ox", "prompt": "問題文", "correctOx": true, "explanation": "解説"},',
+              '    {"type": "text", "prompt": "問題文", "modelAnswer": "模範解答", "keywords": ["語1","語2"], "explanation": "解説"}',
+              '  ]',
+              '}'
+            ].join("\n");
+
+            const result = await callGeminiJson(prompt, sys);
+            const list = Array.isArray(result) ? result : (Array.isArray(result?.questions) ? result.questions : []);
+            if (!list.length) throw new Error("有効な問題データが返りませんでした");
+            g.preview = list.map(normalizeQuestion);
+            showToast(`${g.preview.length}問を生成しました`);
+          } catch (err) {
+            g.error = `生成に失敗しました：${err.message}`;
+          } finally {
+            g.loading = false;
+            renderEditAi(container, quiz);
+            refreshIcons();
+          }
+        });
+
+        document.getElementById("aiAppendBtn")?.addEventListener("click", () => {
+          if (!g.preview) return;
+          quiz.questions.push(...g.preview.map(q => normalizeQuestion({ ...q, id: uid() })));
+          quiz.updatedAt = new Date().toISOString();
+          saveQuizzes();
+          g.preview = null;
+          state.editTab = "manual";
+          renderEdit();
+          refreshIcons();
+          showToast("今のクイズに追加しました");
+        });
+
+        document.getElementById("aiReplaceBtn")?.addEventListener("click", () => {
+          if (!g.preview) return;
+          quiz.questions = g.preview.map(q => normalizeQuestion({ ...q, id: uid() }));
+          quiz.updatedAt = new Date().toISOString();
+          saveQuizzes();
+          g.preview = null;
+          state.editTab = "manual";
+          renderEdit();
+          refreshIcons();
+          showToast("クイズを新しく置き換えました");
+        });
+      }
+
+      // ----------------------------
+      // RENDER: LIBRARY (Save / Open)
+      // ----------------------------
+      function exportQuizToFile(quiz) {
+        const data = {
+          app: "QuizBakery",
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          quiz
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${sanitizeFilename(quiz.title)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("ファイルに保存しました");
+      }
+
+      function importQuizFromFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            const rawQuiz = parsed?.quiz ? parsed.quiz : parsed;
+            if (!rawQuiz || !Array.isArray(rawQuiz.questions)) {
+              throw new Error("クイズ形式のJSONファイルではありません");
+            }
+            const imported = normalizeQuiz({ ...rawQuiz, id: uid(), updatedAt: new Date().toISOString() });
+            state.quizzes.unshift(imported);
+            state.activeQuizId = imported.id;
+            saveQuizzes();
+            startPlay(false);
+            render();
+            showToast(`「${imported.title}」を読み込みました`);
+          } catch (err) {
+            showToast(`読み込みに失敗しました：${err.message}`, true);
+          }
+        };
+        reader.readAsText(file, "utf-8");
+      }
+
+      function renderLibrary() {
+        const root = document.getElementById("viewLibrary");
+
+        const cards = state.quizzes.map(q => {
+          const isActive = q.id === state.activeQuizId;
+          const choiceCnt = q.questions.filter(x => x.type === "choice").length;
+          const oxCnt = q.questions.filter(x => x.type === "ox").length;
+          const textCnt = q.questions.filter(x => x.type === "text").length;
+          const dt = new Date(q.updatedAt);
+          const dateStr = isNaN(dt.getTime()) ? "" : `${dt.getFullYear()}/${dt.getMonth() + 1}/${dt.getDate()}`;
+
+          return `
+            <div class="question-card p-5 flex flex-col justify-between gap-4 ${isActive ? "ring-2 ring-[#dc6d5f]" : ""}">
+              <div>
+                <div class="flex items-start justify-between gap-2 mb-1">
+                  <h3 class="font-bold text-base text-slate-800 leading-snug">${escapeHtml(q.title)}</h3>
+                  ${isActive ? `<span class="shrink-0 text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#dc6d5f]/15 text-[#c85d50]">選択中</span>` : ""}
+                </div>
+                ${q.description ? `<p class="text-xs text-slate-500 mb-2 line-clamp-2">${escapeHtml(q.description)}</p>` : ""}
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                  <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">全${q.questions.length}問</span>
+                  ${choiceCnt ? `<span class="px-2 py-0.5 rounded bg-sky-100 text-sky-700">選択 ${choiceCnt}</span>` : ""}
+                  ${oxCnt ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">〇✕ ${oxCnt}</span>` : ""}
+                  ${textCnt ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">記述 ${textCnt}</span>` : ""}
+                  ${dateStr ? `<span class="text-slate-400 font-normal ml-auto">${dateStr}</span>` : ""}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                <button type="button" data-lib-play="${q.id}" class="flex-1 px-3 py-1.5 text-xs font-bold text-white bg-[#dc6d5f] rounded-lg hover:bg-[#c85d50] cursor-pointer">プレイ</button>
+                <button type="button" data-lib-edit="${q.id}" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 rounded-lg hover:bg-slate-200 cursor-pointer">編集</button>
+                <button type="button" data-lib-export="${q.id}" class="p-1.5 text-slate-500 hover:text-sky-600 rounded-lg hover:bg-sky-50 cursor-pointer" title="ファイルに保存">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+                <button type="button" data-lib-delete="${q.id}" class="p-1.5 text-slate-500 hover:text-rose-600 rounded-lg hover:bg-rose-50 cursor-pointer" title="削除">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        root.innerHTML = `
+          <div class="space-y-5">
+            <div class="question-card p-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-bold text-base text-slate-800">保存したクイズ一覧</h2>
+                <p class="text-xs text-slate-500 mt-0.5">このブラウザ内に自動保存されます。JSONファイルでの保存・読み込みも可能です。</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="libImportBtn" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="upload" class="w-4 h-4"></i><span>ファイルを開く</span>
+                </button>
+                <button id="libNewQuizBtn" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-bold text-white bg-[#dc6d5f] rounded-lg hover:bg-[#c85d50] flex items-center gap-1.5 cursor-pointer">
+                  <i data-lucide="plus" class="w-4 h-4"></i><span>新規クイズ作成</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              ${cards}
+            </div>
+          </div>
+        `;
+
+        document.getElementById("libImportBtn")?.addEventListener("click", () => {
+          const input = document.getElementById("fileImportInput");
+          input.value = "";
+          input.click();
+        });
+        document.getElementById("libNewQuizBtn")?.addEventListener("click", () => {
+          const newQuiz = normalizeQuiz({
+            id: uid(),
+            title: "クイズ",
+            description: "",
+            updatedAt: new Date().toISOString(),
+            questions: [
+              normalizeQuestion({
+                type: "choice",
+                prompt: "",
+                choices: ["", "", "", ""],
+                correctIndex: 0
+              })
+            ]
+          });
+          state.quizzes.unshift(newQuiz);
+          state.activeQuizId = newQuiz.id;
+          state.editTab = "manual";
+          saveQuizzes();
+          setView("edit");
+          showToast("新しいクイズを作成しました");
+        });
+
+        root.querySelectorAll("[data-lib-play]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.activeQuizId = btn.dataset.libPlay;
+            saveQuizzes();
+            startPlay(false);
+            setView("play");
+          });
+        });
+        root.querySelectorAll("[data-lib-edit]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            state.activeQuizId = btn.dataset.libEdit;
+            saveQuizzes();
+            setView("edit");
+          });
+        });
+        root.querySelectorAll("[data-lib-export]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const q = state.quizzes.find(x => x.id === btn.dataset.libExport);
+            if (q) exportQuizToFile(q);
+          });
+        });
+        root.querySelectorAll("[data-lib-delete]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const q = state.quizzes.find(x => x.id === btn.dataset.libDelete);
+            if (!q) return;
+            openConfirm("クイズを削除", `「${q.title}」を削除しますか？必要に応じて先にファイル保存しておいてください。`, () => {
+              state.quizzes = state.quizzes.filter(x => x.id !== q.id);
+              if (state.quizzes.length === 0) {
+                state.quizzes = createSampleQuizzes();
+              }
+              if (state.activeQuizId === q.id) {
+                state.activeQuizId = state.quizzes[0].id;
+              }
+              saveQuizzes();
+              startPlay(false);
+              renderLibrary();
+              refreshIcons();
+              showToast("クイズを削除しました");
+            });
+          });
+        });
+      }
+
+      // ----------------------------
+      // Settings Modal Logic
+      // ----------------------------
+      function openSettingsModal() {
+        document.getElementById("apiKeyInput").value = state.settings.apiKey;
+        document.getElementById("modelSelect").value = state.settings.model || "gemini-2.5-flash";
+        const modal = document.getElementById("settingsModal");
+        modal.classList.remove("hidden");
+        modal.classList.add("flex");
+        refreshIcons();
+      }
+      function closeSettingsModal() {
+        const modal = document.getElementById("settingsModal");
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+      }
+
+      // ----------------------------
+      // Wire Global Controls
+      // ----------------------------
+      function bindGlobalEvents() {
+        document.getElementById("brandBtn").addEventListener("click", () => setView("play"));
+        document.getElementById("navPlay").addEventListener("click", () => setView("play"));
+        document.getElementById("navEdit").addEventListener("click", () => setView("edit"));
+        document.getElementById("navLibrary").addEventListener("click", () => setView("library"));
+        document.getElementById("navSettings").addEventListener("click", openSettingsModal);
+
+        document.getElementById("fileImportInput").addEventListener("change", e => {
+          const file = e.target.files?.[0];
+          if (file) importQuizFromFile(file);
+        });
+
+        document.getElementById("closeSettingsBtn").addEventListener("click", closeSettingsModal);
+        document.getElementById("cancelSettingsBtn").addEventListener("click", closeSettingsModal);
+        document.getElementById("settingsModal").addEventListener("click", e => {
+          if (e.target.id === "settingsModal") closeSettingsModal();
+        });
+        document.getElementById("toggleApiKeyVis").addEventListener("click", () => {
+          const input = document.getElementById("apiKeyInput");
+          input.type = input.type === "password" ? "text" : "password";
+        });
+        document.getElementById("clearApiKeyBtn").addEventListener("click", () => {
+          state.settings.apiKey = "";
+          document.getElementById("apiKeyInput").value = "";
+          saveSettings();
+          showToast("APIキーを削除しました");
+        });
+        document.getElementById("saveSettingsBtn").addEventListener("click", () => {
+          state.settings.apiKey = document.getElementById("apiKeyInput").value.trim();
+          state.settings.model = document.getElementById("modelSelect").value;
+          saveSettings();
+          closeSettingsModal();
+          render();
+          showToast(state.settings.apiKey ? "AI設定を保存しました" : "設定を保存しました（APIキー未設定）");
+        });
+
+        document.getElementById("confirmCancelBtn").addEventListener("click", closeConfirm);
+        document.getElementById("confirmOkBtn").addEventListener("click", () => {
+          const cb = confirmCallback;
+          closeConfirm();
+          if (typeof cb === "function") cb();
+        });
+        document.getElementById("confirmModal").addEventListener("click", e => {
+          if (e.target.id === "confirmModal") closeConfirm();
+        });
+
+        // Keyboard shortcuts during play
+        document.addEventListener("keydown", e => {
+          if (state.view !== "play") return;
+          const tag = (e.target && e.target.tagName) || "";
+          if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+          const q = getCurrentPlayQuestion();
+          if (!q) return;
+          if (!state.play.answered && !state.play.finished) {
+            if (q.type === "choice" && /^[1-6]$/.test(e.key)) {
+              const idx = Number(e.key) - 1;
+              if (idx < q.choices.length) answerChoice(idx);
+            } else if (q.type === "ox") {
+              if (e.key === "1" || e.key.toLowerCase() === "o") answerOx(true);
+              if (e.key === "2" || e.key.toLowerCase() === "x") answerOx(false);
+            }
+          } else if (state.play.answered && !state.play.finished && e.key === "Enter") {
+            e.preventDefault();
+            nextQuestion();
+          }
+        });
+      }
+
+      // Boot
+      initState();
+      bindGlobalEvents();
+      render();
+    })();
+  </script>
+</body>
+</html>
