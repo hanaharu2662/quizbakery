@@ -1497,16 +1497,17 @@
           refreshIcons();
 
           try {
-            const sys = "あなたは優秀なクイズ作成者です。指定されたJSON形式のみを出力してください。余計な説明文は不要です。";
+            const sys = "あなたは優秀なクイズ作成者です。指定されたJSON形式のみを出力してください。余計な説明文は不要です。選択式問題では正解の位置（correctIndex）を0に偏らせず、ランダムに分散させてください。";
             const prompt = [
               `次の指示に従って、合計${g.count}問のクイズを作成してください。`,
               `【ユーザーの指示】${g.prompt}`,
               `【使用する問題形式】${types.join("、")}`,
+              "※選択式の正解位置（correctIndex）は毎回0にせず、0〜選択肢数-1の範囲でばらけさせてください。",
               "",
               "JSONフォーマット:",
               '{',
               '  "questions": [',
-              '    {"type": "choice", "prompt": "問題文", "choices": ["A","B","C","D"], "correctIndex": 0, "explanation": "解説"},',
+              '    {"type": "choice", "prompt": "問題文", "choices": ["A","B","C","D"], "correctIndex": 2, "explanation": "解説"},',
               '    {"type": "ox", "prompt": "問題文", "correctOx": true, "explanation": "解説"},',
               '    {"type": "text", "prompt": "問題文", "modelAnswer": "模範解答", "keywords": ["語1","語2"], "explanation": "解説"}',
               '  ]',
@@ -1516,7 +1517,19 @@
             const result = await callGeminiJson(prompt, sys);
             const list = Array.isArray(result) ? result : (Array.isArray(result?.questions) ? result.questions : []);
             if (!list.length) throw new Error("有効な問題データが返りませんでした");
-            g.preview = list.map(normalizeQuestion);
+            g.preview = list.map(raw => {
+              const q = normalizeQuestion(raw);
+              if (q.type === "choice" && q.choices.length >= 2) {
+                const tagged = q.choices.map((text, idx) => ({ text, isCorrect: idx === q.correctIndex }));
+                for (let i = tagged.length - 1; i > 0; i--) {
+                  const j = Math.floor(Math.random() * (i + 1));
+                  [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+                }
+                q.choices = tagged.map(item => item.text);
+                q.correctIndex = tagged.findIndex(item => item.isCorrect);
+              }
+              return q;
+            });
             showToast(`${g.preview.length}問を生成しました`);
           } catch (err) {
             g.error = `生成に失敗しました：${err.message}`;
